@@ -1,0 +1,78 @@
+<!-- templates/admin.html - CareLine Admin Dashboard -->
+<!-- Shows clinic status and today's statistics, numbers only (NFR-15) -->
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="refresh" content="10"> <!-- refresh every 10 seconds -->
+    <title>CareLine - لوحة المدير</title>
+    <style>
+        body { margin: 0; font-family: Tahoma, Arial, sans-serif; background: #eef2f7; color: #1d2b3a; }
+        .top {
+            background: #14375c; color: #fff; padding: 14px 28px;
+            display: flex; justify-content: space-between; align-items: center;
+        }
+        .top h1 { margin: 0; font-size: 22px; }
+        .top a { color: #fff; text-decoration: none; background: rgba(255,255,255,0.15);
+                 padding: 6px 14px; border-radius: 6px; }
+        .content { padding: 24px 28px; }
+        h2 { color: #14375c; font-size: 18px; margin: 0 0 12px; }
+        .stats { display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; margin-bottom: 28px; }
+        .stat { background: #fff; border-radius: 10px; padding: 14px; text-align: center;
+                box-shadow: 0 2px 6px rgba(0,0,0,0.06); }
+        .stat .num { font-size: 28px; font-weight: bold; color: #14375c; }
+        .stat .label { font-size: 13px; color: #666; margin-top: 4px; }
+        .clinics { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+        .clinic { background: #fff; border-radius: 10px; overflow: hidden;
+                  box-shadow: 0 2px 6px rgba(0,0,0,0.06); }
+        .clinic .head { background: #14375c; color: #fff; padding: 10px 14px; font-weight: bold; }
+        .clinic .body { padding: 14px; line-height: 2; }
+        .state { padding: 2px 10px; border-radius: 12px; font-size: 13px; }
+        .state.on { background: #e3f4e8; color: #1e7b3a; }
+        .state.off { background: #fdecea; color: #b3261e; }
+        .state.paused { background: #fff4d6; color: #8a5a00; }
+    </style>
+</head>
+<body>
+    <div class="top">
+        <h1>CareLine - لوحة المدير</h1>
+        <div>
+            <span>{{ username }}</span>
+            <a href="/logout">تسجيل الخروج</a>
+        </div>
+    </div>
+
+    <div class="content">
+        <!-- today's statistics -->
+        <h2>إحصائيات اليوم ({{ today }})</h2>
+        <div class="stats">
+            <div class="stat"><div class="num">{{ stats.total }}</div><div class="label">إجمالي التذاكر</div></div>
+            <div class="stat"><div class="num">{{ stats.completed }}</div><div class="label">مكتملة</div></div>
+            <div class="stat"><div class="num">{{ stats.cancelled }}</div><div class="label">ملغاة</div></div>
+            <div class="stat"><div class="num">{{ stats.absent }}</div><div class="label">غائب</div></div>
+            <div class="stat"><div class="num">{{ stats.transferred }}</div><div class="label">محوّلة</div></div>
+            <div class="stat"><div class="num">{{ stats.avg_wait }}</div><div class="label">متوسط الانتظار (دقيقة)</div></div>
+        </div>
+
+        <!-- current status of each clinic -->
+        <h2>حالة العيادات الآن</h2>
+        <div class="clinics">
+            {% for c in clinics %}
+            <div class="clinic">
+                <div class="head">{{ c.name }} ({{ c.letter }})</div>
+                <div class="body">
+                    الحالة:
+                    {% if c.state == "تعمل" %}<span class="state on">{{ c.state }}</span>
+                    {% elif c.state == "مغلقة" %}<span class="state off">{{ c.state }}</span>
+                    {% else %}<span class="state paused">{{ c.state }}</span>{% endif %}
+                    <br>
+                    الرقم الحالي: <b>{{ c.current }}</b><br>
+                    عدد المنتظرين: <b>{{ c.waiting }}</b>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</body>
+</html>
