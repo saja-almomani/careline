@@ -1,0 +1,71 @@
+<!-- templates/ticket.html - CareLine: printed ticket (Member 1) - FR-05, FR-36, NFR-22 -->
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>تذكرة {{ t['ticketNumber'] }} - CareLine</title>
+  <style>
+    body { font-family: Tahoma, Arial, sans-serif; background: #eef2f7; margin: 0; padding: 20px; }
+    .ticket { max-width: 340px; margin: 0 auto; background: #fff; border: 2px dashed #14375c;
+              border-radius: 12px; padding: 20px; text-align: center; }
+    .brand { color: #14375c; font-weight: bold; font-size: 18px; }
+    .clinic { margin: 6px 0; color: #556; }
+    .number { font-size: 54px; font-weight: bold; color: #14375c; margin: 8px 0; letter-spacing: 2px; }
+    .row { display: flex; justify-content: space-between; padding: 6px 0;
+           border-bottom: 1px solid #eef1f6; font-size: 15px; }
+    .row span:first-child { color: #667; }
+    .badge { display: inline-block; background: #b27200; color: #fff; padding: 2px 10px;
+             border-radius: 10px; font-size: 13px; }
+    .qr { margin-top: 14px; }
+    .qr img { width: 150px; height: 150px; }
+    .hint { font-size: 12px; color: #778; }
+    .msg { max-width: 340px; margin: 0 auto 12px; background: #fff4e0; border: 1px solid #f2c36b;
+           color: #8a5a00; padding: 10px; border-radius: 8px; text-align: center; font-size: 14px; }
+    .actions { max-width: 340px; margin: 14px auto 0; display: flex; gap: 8px; }
+    .actions button, .actions a { flex: 1; padding: 11px; text-align: center; border-radius: 8px;
+           font-size: 15px; cursor: pointer; text-decoration: none; border: 0; }
+    .actions button { background: #14375c; color: #fff; }
+    .actions a { background: #e3e9f2; color: #14375c; }
+
+    @media print {
+      body { background: #fff; padding: 0; }
+      .actions, .msg { display: none; }
+      .ticket { border-color: #000; }
+    }
+  </style>
+</head>
+<body>
+  {% if duplicate %}
+    <div class="msg">هذا المريض مسجل مسبقاً وما زال منتظراً. هذه تذكرته الحالية.</div>
+  {% endif %}
+  {% if late_warning %}
+    <div class="msg">تنبيه: قد لا يتم استقبال هذا المريض قبل نهاية دوام العيادة.</div>
+  {% endif %}
+
+  <div class="ticket">
+    <div class="brand">CareLine</div>
+    <div class="clinic">عيادة {{ clinic_ar }}</div>
+    <div class="number">{{ t['ticketNumber'] }}</div>
+    {% if t['isPriority'] %}<div class="badge">★ أولوية</div>{% endif %}
+
+    <div style="margin-top:12px">
+      {% if reg_time %}
+      <div class="row"><span>وقت التسجيل</span><span>{{ reg_time }}</span></div>
+      {% endif %}
+      <div class="row"><span>قبلك</span><span>{{ ahead }} مريض</span></div>
+      <div class="row"><span>الوقت المتوقع</span><span>حوالي {{ expected }}</span></div>
+    </div>
+
+    <div class="qr">
+      <img src="{{ qr }}" alt="QR">
+      <div class="hint">امسح الرمز لمتابعة دورك من تلفونك</div>
+    </div>
+  </div>
+
+  <div class="actions">
+    <button onclick="window.print()">طباعة</button>
+    <a href="{{ url_for('registration.register') }}">تسجيل جديد</a>
+  </div>
+</body>
+</html>

@@ -28,6 +28,7 @@
                   box-shadow: 0 2px 6px rgba(0,0,0,0.06); }
         .clinic .head { background: #14375c; color: #fff; padding: 10px 14px; font-weight: bold; }
         .clinic .body { padding: 14px; line-height: 2; }
+        .clinic .body a { color: #14375c; font-size: 13px; }
         .state { padding: 2px 10px; border-radius: 12px; font-size: 13px; }
         .state.on { background: #e3f4e8; color: #1e7b3a; }
         .state.off { background: #fdecea; color: #b3261e; }
@@ -68,7 +69,8 @@
                     {% else %}<span class="state paused">{{ c.state }}</span>{% endif %}
                     <br>
                     الرقم الحالي: <b>{{ c.current }}</b><br>
-                    عدد المنتظرين: <b>{{ c.waiting }}</b>
+                    عدد المنتظرين: <b>{{ c.waiting }}</b><br>
+                    <a href="/screen/{{ c.id }}" target="_blank">فتح شاشة الانتظار ↗</a>
                 </div>
             </div>
             {% endfor %}

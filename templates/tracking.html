@@ -1,0 +1,102 @@
+<!-- templates/tracking.html - CareLine Patient Tracking Page (Member 3) -->
+<!-- Arabic, no login, works in any phone browser (NFR-28, NFR-29), refreshes every 5 s (FR-26) -->
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>متابعة الدور - CareLine</title>
+  <style>
+    body { margin: 0; font-family: Tahoma, Arial, sans-serif; background: #eef2f7; color: #1d2b3a; }
+    .top { background: #14375c; color: #fff; text-align: center; padding: 14px; font-size: 20px; font-weight: bold; }
+    .wrap { max-width: 420px; margin: 0 auto; padding: 16px; }
+    .card { background: #fff; border-radius: 14px; padding: 20px; box-shadow: 0 2px 8px rgba(0,0,0,.07);
+            text-align: center; margin-bottom: 14px; }
+    .clinic { color: #667; }
+    .number { font-size: 52px; font-weight: bold; color: #14375c; margin: 6px 0; letter-spacing: 2px; }
+    .status { padding: 10px; border-radius: 10px; font-size: 17px; font-weight: bold; margin-top: 8px; }
+    .s-waiting { background: #e5eefc; color: #14375c; }
+    .s-called { background: #e3f4e8; color: #1e7b3a; }
+    .s-other { background: #f1f1f1; color: #555; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .box { background: #fff; border-radius: 12px; padding: 14px; text-align: center; box-shadow: 0 2px 8px rgba(0,0,0,.07); }
+    .box .v { font-size: 26px; font-weight: bold; color: #14375c; }
+    .box .l { font-size: 13px; color: #667; }
+    .alert { background: #fff4d6; color: #8a5a00; border: 2px solid #f2c36b; border-radius: 12px;
+             padding: 14px; text-align: center; font-size: 18px; font-weight: bold; margin-bottom: 14px; }
+    .paused { background: #fdecea; color: #b3261e; border-radius: 12px; padding: 10px; text-align: center; margin-bottom: 14px; }
+    .hint { text-align: center; color: #889; font-size: 12px; margin-top: 10px; }
+    .badge { display: inline-block; background: #b27200; color: #fff; padding: 2px 10px; border-radius: 10px; font-size: 13px; }
+    a { color: #14375c; }
+  </style>
+</head>
+<body>
+  <div class="top">CareLine - متابعة الدور</div>
+  <div class="wrap">
+    {% if invalid %}
+      <div class="card">
+        <div class="status s-other">رمز التذكرة غير صحيح</div>
+        <p class="clinic">تأكد من مسح الرمز الموجود على تذكرتك.</p>
+      </div>
+    {% else %}
+      <div id="alert" class="alert" style="display:none">🔔 اقترب دورك! توجه إلى العيادة</div>
+      <div id="paused" class="paused" style="display:none">الدور متوقف مؤقتاً، الوقت المتوقع قد يتغير</div>
+
+      <div class="card">
+        <div class="clinic">عيادة <span id="clinic">{{ d.clinic }}</span></div>
+        <div class="number" id="number">{{ d.ticketNumber }}</div>
+        <div id="priority" style="display:none"><span class="badge">★ أولوية</span></div>
+        <div id="status" class="status s-waiting">{{ d.message }}</div>
+        <div id="newlink" style="display:none;margin-top:10px"><a href="#">متابعة التذكرة الجديدة</a></div>
+      </div>
+
+      <div class="grid" id="details">
+        <div class="box"><div class="v" id="ahead">-</div><div class="l">مرضى قبلك</div></div>
+        <div class="box"><div class="v" id="current">{{ d.currentNumber }}</div><div class="l">الرقم الحالي</div></div>
+        <div class="box" style="grid-column: span 2"><div class="v" id="expected">-</div>
+          <div class="l">الوقت المتوقع لدورك (تقريبي)</div></div>
+      </div>
+
+      <div class="hint">يتم تحديث الصفحة تلقائياً كل 5 ثواني · آخر تحديث <span id="updated">-</span></div>
+    {% endif %}
+  </div>
+
+  {% if not invalid %}
+  <script>
+    var QR = "{{ qr_code }}";
+
+    function show(id, yes) { document.getElementById(id).style.display = yes ? "" : "none"; }
+
+    function render(d) {
+      document.getElementById("clinic").textContent = d.clinic;
+      document.getElementById("number").textContent = d.ticketNumber;
+      document.getElementById("current").textContent = d.currentNumber;
+      var st = document.getElementById("status");
+      st.textContent = d.message;
+      st.className = "status " + (d.status === "waiting" ? "s-waiting" : d.status === "called" ? "s-called" : "s-other");
+      show("priority", d.isPriority);
+      show("details", d.status === "waiting");
+      document.getElementById("ahead").textContent = d.ahead === null ? "-" : d.ahead;
+      document.getElementById("expected").textContent = d.expected ? "حوالي " + d.expected : "-";
+      show("alert", d.near && d.status === "waiting");
+      show("paused", d.isPaused && d.status === "waiting");
+      if (d.newTicketUrl) {
+        document.querySelector("#newlink a").href = d.newTicketUrl;
+        show("newlink", true);
+      } else { show("newlink", false); }
+      document.getElementById("updated").textContent = new Date().toLocaleTimeString("ar-JO", {hour: "2-digit", minute: "2-digit", second: "2-digit"});
+    }
+
+    function refresh() {
+      fetch("/api/track/" + QR)
+        .then(function (r) { return r.json(); })
+        .then(function (d) { if (d.ok) { render(d); } })
+        .catch(function () {});
+    }
+
+    render({{ d|tojson }});
+    setInterval(refresh, 5000);   // FR-26: automatic refresh
+  </script>
+  {% endif %}
+</body>
+</html>

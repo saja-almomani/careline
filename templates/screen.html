@@ -1,0 +1,125 @@
+<!-- templates/screen.html - CareLine Waiting-Room Screen (Member 4) -->
+<!-- Arabic, view only (NFR-13), ticket numbers only - no names (NFR-14), refreshes every 5 s (FR-33) -->
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>شاشة الانتظار - CareLine</title>
+  <style>
+    body { margin: 0; font-family: Tahoma, Arial, sans-serif; background: #0f2a47; color: #fff; height: 100vh;
+           display: flex; flex-direction: column; }
+    .top { display: flex; justify-content: space-between; align-items: center; padding: 16px 32px;
+           background: #14375c; font-size: 26px; font-weight: bold; }
+    .main { flex: 1; display: grid; grid-template-columns: 3fr 2fr; gap: 24px; padding: 24px 32px; }
+    .panel { background: rgba(255,255,255,.07); border-radius: 18px; padding: 24px; }
+    .label { font-size: 22px; opacity: .8; }
+    .current { text-align: center; display: flex; flex-direction: column; justify-content: center; }
+    .current .num { font-size: 140px; font-weight: bold; letter-spacing: 4px; margin: 10px 0; transition: all .3s; }
+    .current .num.flash { color: #ffd34d; transform: scale(1.08); }
+    .upcoming .item { font-size: 40px; font-weight: bold; padding: 12px 16px; border-bottom: 1px solid rgba(255,255,255,.12);
+                      display: flex; justify-content: space-between; }
+    .mark { font-size: 26px; color: #ffd34d; }
+    .info { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; padding: 0 32px 16px; }
+    .info .panel { text-align: center; }
+    .info .v { font-size: 44px; font-weight: bold; }
+    .msg { margin: 0 32px 16px; background: #b36b00; border-radius: 12px; padding: 14px; text-align: center;
+           font-size: 28px; font-weight: bold; }
+    .legend { text-align: center; padding: 0 0 14px; opacity: .75; font-size: 18px; }
+    .sound { position: fixed; bottom: 16px; left: 16px; background: rgba(255,255,255,.15); color: #fff;
+             border: 0; border-radius: 8px; padding: 8px 14px; font-size: 14px; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <div class="top">
+    <div>CareLine - عيادة <span id="clinic">{{ d.clinic }}</span></div>
+    <div id="clock">{{ d.time }}</div>
+  </div>
+
+  <div id="msg" class="msg" style="display:none"></div>
+
+  <div class="main">
+    <div class="panel current">
+      <div class="label">الرقم الحالي</div>
+      <div class="num" id="current">-</div>
+      <div class="mark" id="currentMark"></div>
+    </div>
+    <div class="panel upcoming">
+      <div class="label" style="margin-bottom:8px">الأرقام القادمة</div>
+      <div id="upcoming"></div>
+    </div>
+  </div>
+
+  <div class="info">
+    <div class="panel"><div class="label">عدد المنتظرين</div><div class="v" id="count">0</div></div>
+    <div class="panel"><div class="label">الوقت المتوقع للمسجّل الآن (تقريبي)</div><div class="v" id="expected">-</div></div>
+  </div>
+  <div class="legend">★ أولوية &nbsp;&nbsp; ⇄ محوّل من عيادة أخرى</div>
+
+  <!-- browsers allow sound only after one click on the page -->
+  <button class="sound" id="soundBtn" onclick="enableSound()">🔈 تفعيل الصوت</button>
+
+  <script>
+    var CLINIC_ID = {{ clinic_id }};
+    var lastNumber = null;
+    var soundOn = false;
+    var audioCtx = null;
+
+    function enableSound() {
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      soundOn = true;
+      document.getElementById("soundBtn").style.display = "none";
+    }
+
+    function beep() {   // FR-30, NFR-27: sound when the number changes
+      if (!soundOn || !audioCtx) return;
+      [0, 0.35].forEach(function (t) {
+        var o = audioCtx.createOscillator(), g = audioCtx.createGain();
+        o.frequency.value = 880; o.connect(g); g.connect(audioCtx.destination);
+        g.gain.setValueAtTime(0.3, audioCtx.currentTime + t);
+        o.start(audioCtx.currentTime + t); o.stop(audioCtx.currentTime + t + 0.25);
+      });
+    }
+
+    function markText(x) {
+      return (x.isPriority ? " ★" : "") + (x.isTransferred ? " ⇄" : "");
+    }
+
+    function render(d) {
+      document.getElementById("clinic").textContent = d.clinic;
+      document.getElementById("clock").textContent = d.time;
+      var cur = d.current ? d.current.number : "-";
+      var el = document.getElementById("current");
+      el.textContent = cur;
+      document.getElementById("currentMark").textContent = d.current ? markText(d.current) : "";
+      if (lastNumber !== null && cur !== lastNumber && cur !== "-") {   // FR-30: highlight + sound
+        el.classList.add("flash"); beep();
+        setTimeout(function () { el.classList.remove("flash"); }, 4000);
+      }
+      lastNumber = cur;
+
+      var html = "";
+      d.upcoming.forEach(function (u) {
+        html += '<div class="item"><span>' + u.number + '</span><span class="mark">' + markText(u) + '</span></div>';
+      });
+      document.getElementById("upcoming").innerHTML = html || '<div class="label">لا يوجد</div>';
+      document.getElementById("count").textContent = d.waitingCount;
+      document.getElementById("expected").textContent = "حوالي " + d.expectedNew;
+
+      var msg = document.getElementById("msg");
+      msg.textContent = d.message || "";
+      msg.style.display = d.message ? "" : "none";
+    }
+
+    function refresh() {
+      fetch("/api/screen/" + CLINIC_ID)
+        .then(function (r) { return r.json(); })
+        .then(function (d) { if (d.ok) { render(d); } })
+        .catch(function () {});
+    }
+
+    render({{ d|tojson }});
+    setInterval(refresh, 5000);   // FR-33: automatic update
+  </script>
+</body>
+</html>

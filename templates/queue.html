@@ -1,0 +1,196 @@
+<!-- templates/queue.html - CareLine Staff Page: queue management (Member 2) -->
+<!-- FR-02, FR-06 to FR-11, FR-48, NFR-01: one button for each action -->
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>إدارة الدور - CareLine</title>
+  <style>
+    body { margin: 0; font-family: Tahoma, Arial, sans-serif; background: #eef2f7; color: #1d2b3a; }
+    .top { background: #14375c; color: #fff; padding: 12px 24px; display: flex;
+           justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
+    .top h1 { margin: 0; font-size: 20px; }
+    .top .sub { font-size: 13px; opacity: .85; }
+    .nav a { color: #fff; text-decoration: none; background: rgba(255,255,255,.15);
+             padding: 6px 12px; border-radius: 6px; margin-right: 6px; font-size: 14px; }
+    .nav a.active { background: #fff; color: #14375c; }
+    .content { padding: 20px 24px; max-width: 1100px; margin: 0 auto; }
+    .msg { padding: 10px 14px; border-radius: 8px; margin-bottom: 12px; }
+    .msg.ok { background: #e3f4e8; color: #1e7b3a; }
+    .msg.error { background: #fdecea; color: #b3261e; }
+    .paused { background: #fff4d6; color: #8a5a00; padding: 10px 14px; border-radius: 8px; margin-bottom: 12px; }
+    .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 16px; }
+    .stat { background: #fff; border-radius: 10px; padding: 12px; text-align: center; box-shadow: 0 2px 6px rgba(0,0,0,.06); }
+    .stat .num { font-size: 26px; font-weight: bold; color: #14375c; }
+    .stat.red .num { color: #b3261e; }
+    .stat .label { font-size: 13px; color: #666; }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+    .card { background: #fff; border-radius: 10px; padding: 16px; box-shadow: 0 2px 6px rgba(0,0,0,.06); }
+    .card h2 { margin: 0 0 10px; font-size: 16px; color: #14375c; }
+    .current-num { font-size: 44px; font-weight: bold; color: #14375c; }
+    .muted { color: #667; font-size: 14px; }
+    button, select, input { font-family: inherit; font-size: 14px; }
+    .btn { border: 0; border-radius: 8px; padding: 10px 16px; cursor: pointer; color: #fff; background: #14375c; }
+    .btn.big { width: 100%; padding: 16px; font-size: 18px; }
+    .btn.green { background: #1e7b3a; }
+    .btn.orange { background: #b36b00; }
+    .btn.red { background: #b3261e; }
+    .btn.light { background: #e3e9f2; color: #14375c; }
+    .btn.small { padding: 6px 10px; font-size: 13px; }
+    .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+    form.inline { display: inline-flex; gap: 4px; align-items: center; }
+    select, input[type=number] { padding: 6px; border: 1px solid #c5cedb; border-radius: 6px; }
+    table { width: 100%; border-collapse: collapse; background: #fff; }
+    th, td { padding: 10px; border-bottom: 1px solid #eef1f6; text-align: right; font-size: 14px; }
+    th { background: #f4f7fb; color: #14375c; }
+    tr.long td { background: #fdecea; }
+    .tag { padding: 2px 8px; border-radius: 10px; font-size: 12px; }
+    .tag.p { background: #fff4d6; color: #8a5a00; }
+    .tag.t { background: #e5eefc; color: #14375c; }
+    .tag.a { background: #f1e5fb; color: #6b2a8a; }
+    .note { font-size: 13px; color: #b3261e; margin-top: 8px; }
+  </style>
+</head>
+<body>
+  <div class="top">
+    <div>
+      <h1>إدارة الدور - عيادة {{ clinic_ar }} ({{ clinic['letter'] }})</h1>
+      <div class="sub">الموظف: {{ username }}</div>
+    </div>
+    <div class="nav">
+      <a href="/staff/register">تسجيل مريض</a>
+      <a class="active" href="/staff/queue">إدارة الدور</a>
+      <a href="/staff/search">بحث</a>
+      <a href="/screen/{{ clinic['clinicId'] }}" target="_blank">شاشة الانتظار</a>
+      <a href="/logout">خروج</a>
+    </div>
+  </div>
+
+  <div class="content">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% for cat, m in messages %}<div class="msg {{ cat }}">{{ m }}</div>{% endfor %}
+    {% endwith %}
+
+    {% if clinic['isPaused'] %}
+      <div class="paused">الدور متوقف مؤقتاً{% if pause_until %} حتى الساعة {{ pause_until }}{% endif %}.</div>
+    {% endif %}
+
+    <div class="stats">
+      <div class="stat"><div class="num">{{ waiting|length }}</div><div class="label">بانتظار الدور</div></div>
+      <div class="stat"><div class="num">{{ completed_today }}</div><div class="label">المكتملة اليوم</div></div>
+      <div class="stat red"><div class="num">{{ long_count }}</div><div class="label">انتظار طويل</div></div>
+    </div>
+
+    <div class="row">
+      <!-- current patient -->
+      <div class="card">
+        <h2>المريض الحالي</h2>
+        {% if current %}
+          <div class="current-num">{{ current['ticketNumber'] }}</div>
+          <div>{{ current['patientName'] }}
+            {% if current['isPriority'] %}<span class="tag p">★ أولوية</span>{% endif %}
+            {% if current['originalTicketId'] %}<span class="tag t">⇄ محوّل</span>{% endif %}
+          </div>
+          <div class="muted">عند الطبيب منذ {{ current['minutes'] }} دقيقة</div>
+          <div class="actions">
+            <form method="post" action="/staff/complete/{{ current['ticketId'] }}">
+              <button class="btn green">✓ تم</button>
+            </form>
+            <form method="post" action="/staff/absent/{{ current['ticketId'] }}">
+              <button class="btn orange">تسجيل غياب</button>
+            </form>
+            <form class="inline" method="post" action="/staff/cancel/{{ current['ticketId'] }}">
+              <select name="reason" required>
+                <option value="">سبب الإلغاء</option>
+                {% for r in reasons %}<option>{{ r }}</option>{% endfor %}
+              </select>
+              <button class="btn red small">إلغاء</button>
+            </form>
+            <form class="inline" method="post" action="/staff/transfer/{{ current['ticketId'] }}">
+              <select name="target" required>
+                <option value="">تحويل إلى</option>
+                {% for c in other_clinics %}<option value="{{ c['clinicId'] }}">{{ c['ar'] }}</option>{% endfor %}
+              </select>
+              <button class="btn light small">تحويل</button>
+            </form>
+          </div>
+        {% else %}
+          <div class="muted">ما في مريض عند الطبيب حالياً.</div>
+        {% endif %}
+      </div>
+
+      <!-- call next + pause -->
+      <div class="card">
+        <h2>التحكم بالدور</h2>
+        <form method="post" action="/staff/call-next">
+          <button class="btn big" {{ 'disabled' if current or clinic['isPaused'] }}>📢 نادِ التالي</button>
+        </form>
+        {% if current %}<div class="muted" style="margin-top:6px">أنهِ تذكرة المريض الحالي قبل نداء التالي.</div>{% endif %}
+        <div class="actions">
+          {% if clinic['isPaused'] %}
+            <form method="post" action="/staff/resume"><button class="btn green">▶ استئناف الدور</button></form>
+          {% else %}
+            <form class="inline" method="post" action="/staff/pause">
+              <input type="number" name="minutes" min="1" max="240" placeholder="دقائق (اختياري)" style="width:130px">
+              <button class="btn light">⏸ إيقاف مؤقت</button>
+            </form>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+
+    <!-- waiting list -->
+    <div class="card">
+      <h2>قائمة الانتظار</h2>
+      {% if waiting %}
+      <table>
+        <tr><th>#</th><th>رقم التذكرة</th><th>اسم المريض</th><th>وقت التسجيل</th><th>مدة الانتظار</th><th>ملاحظة</th><th>إجراء</th></tr>
+        {% for w in waiting %}
+        <tr class="{{ 'long' if w['is_long'] }}">
+          <td>{{ w['position'] }}</td>
+          <td><b>{{ w['ticketNumber'] }}</b></td>
+          <td>{{ w['patientName'] }}</td>
+          <td>{{ w['time'] }}</td>
+          <td>{{ w['minutes'] }} دقيقة</td>
+          <td>
+            {% if w['isPriority'] %}<span class="tag p">★ أولوية</span>{% endif %}
+            {% if w['transferred'] %}<span class="tag t">⇄ محوّل</span>{% endif %}
+            {% if w['absentCount'] %}<span class="tag a">غاب مرة</span>{% endif %}
+            {% if not w['isPriority'] and not w['transferred'] and not w['absentCount'] %}عادي{% endif %}
+          </td>
+          <td>
+            <form class="inline" method="post" action="/staff/cancel/{{ w['ticketId'] }}">
+              <select name="reason" required>
+                <option value="">السبب</option>
+                {% for r in reasons %}<option>{{ r }}</option>{% endfor %}
+              </select>
+              <button class="btn red small">إلغاء</button>
+            </form>
+            <form class="inline" method="post" action="/staff/transfer/{{ w['ticketId'] }}">
+              <select name="target" required>
+                <option value="">إلى</option>
+                {% for c in other_clinics %}<option value="{{ c['clinicId'] }}">{{ c['ar'] }}</option>{% endfor %}
+              </select>
+              <button class="btn light small">تحويل</button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </table>
+      <div class="note">بالأحمر: مرضى تجاوزوا حد الانتظار الطويل ({{ long_wait }} دقيقة).</div>
+      {% else %}
+        <div class="muted">ما في مرضى بالانتظار.</div>
+      {% endif %}
+    </div>
+  </div>
+
+  <script>
+    // refresh the page every 15 seconds, but not while the staff member is choosing something
+    setInterval(function () {
+      var el = document.activeElement;
+      if (!el || el === document.body) { location.reload(); }
+    }, 15000);
+  </script>
+</body>
+</html>

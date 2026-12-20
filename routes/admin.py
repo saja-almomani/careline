@@ -2,9 +2,9 @@
 # Admin Dashboard: current status of all clinics + today's statistics
 # FR-15, FR-16, NFR-09, NFR-15 (numbers only, no patient names)
 
-from datetime import datetime
 from flask import Blueprint, render_template, redirect, url_for, session
 from database import get_db
+from models import queue_manager as qm
 
 admin_bp = Blueprint("admin", __name__)
 
@@ -20,23 +20,15 @@ def dashboard():
         return redirect(url_for("auth.login"))
 
     conn = get_db()
-    today = datetime.now().strftime("%Y-%m-%d")
+    today = qm.today()
 
     clinics = []
     for clinic in conn.execute("SELECT * FROM Clinic ORDER BY clinicId").fetchall():
+        clinic = qm.refresh_pause(conn, clinic)
         cid = clinic["clinicId"]
+        waiting = len(qm.waiting_list(conn, cid))
+        current = qm.current_ticket(conn, cid)
 
-        # number of patients waiting now
-        waiting = conn.execute(
-            "SELECT COUNT(*) FROM Ticket WHERE clinicId = ? AND status = 'waiting' "
-            "AND date(registrationTime) = ?", (cid, today)).fetchone()[0]
-
-        # ticket being served now (last called)
-        current = conn.execute(
-            "SELECT ticketNumber FROM Ticket WHERE clinicId = ? AND status = 'called' "
-            "AND date(registrationTime) = ? ORDER BY callTime DESC LIMIT 1", (cid, today)).fetchone()
-
-        # clinic state
         if clinic["isClosed"]:
             state = "مغلقة"
         elif clinic["isPaused"]:
@@ -45,6 +37,7 @@ def dashboard():
             state = "تعمل"
 
         clinics.append({
+            "id": cid,
             "name": clinic["name"],
             "letter": clinic["letter"],
             "waiting": waiting,
@@ -52,7 +45,6 @@ def dashboard():
             "state": state,
         })
 
-    # today's totals for all clinics (numbers only)
     def count(status=None):
         if status:
             return conn.execute("SELECT COUNT(*) FROM Ticket WHERE status = ? AND date(registrationTime) = ?",
@@ -60,7 +52,7 @@ def dashboard():
         return conn.execute("SELECT COUNT(*) FROM Ticket WHERE date(registrationTime) = ?",
                             (today,)).fetchone()[0]
 
-    # average waiting time in minutes (registration -> call) for called/completed tickets
+    # average waiting time in minutes (registration -> call)
     avg_row = conn.execute(
         "SELECT AVG((julianday(callTime) - julianday(registrationTime)) * 24 * 60) "
         "FROM Ticket WHERE callTime IS NOT NULL AND date(registrationTime) = ?", (today,)).fetchone()[0]
